@@ -1,9 +1,14 @@
 
 package com.tenpearls.contactmanagement.common.exception;
 
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -13,6 +18,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // Invalid login credentials or unavailable user.
     @ExceptionHandler(InvalidCredentialsException.class)
@@ -100,6 +108,59 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST,
                 exception.getMessage()
         );
+    }
+
+    // Database uniqueness and other integrity violations.
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrityViolation(
+            DataIntegrityViolationException exception) {
+
+        if (isDuplicateKeyViolation(exception)) {
+            return createErrorResponse(
+                    HttpStatus.CONFLICT,
+                    "Email or phone number is already registered"
+            );
+        }
+
+        logger.error("A database integrity error occurred", exception);
+
+        return createErrorResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "A database error occurred"
+        );
+    }
+
+    // Other database access failures.
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<Map<String, Object>> handleDataAccessException(
+            DataAccessException exception) {
+
+        logger.error("A database access error occurred", exception);
+
+        return createErrorResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "A database error occurred"
+        );
+    }
+
+    // Check SQL Server duplicate key error codes.
+    private boolean isDuplicateKeyViolation(Throwable exception) {
+
+        Throwable current = exception;
+
+        while (current != null) {
+            if (current instanceof SQLException sqlException) {
+                int errorCode = sqlException.getErrorCode();
+
+                if (errorCode == 2601 || errorCode == 2627) {
+                    return true;
+                }
+            }
+
+            current = current.getCause();
+        }
+
+        return false;
     }
 
     // Build a consistent error response.
