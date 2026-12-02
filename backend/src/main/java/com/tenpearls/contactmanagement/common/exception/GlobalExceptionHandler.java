@@ -140,7 +140,7 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // Preserve HTTP statuses for common Spring request errors.
+    // Preserve HTTP statuses and headers for common Spring request errors.
     @ExceptionHandler({
             HttpMediaTypeNotSupportedException.class,
             HttpRequestMethodNotSupportedException.class,
@@ -163,7 +163,9 @@ public class GlobalExceptionHandler {
         body.put("status", status.value());
         body.put("message", message);
 
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status)
+                .headers(errorResponse.getHeaders())
+                .body(body);
     }
 
     @ExceptionHandler(Exception.class)
