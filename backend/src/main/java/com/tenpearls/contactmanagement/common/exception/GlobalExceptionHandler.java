@@ -1,4 +1,3 @@
-
 package com.tenpearls.contactmanagement.common.exception;
 
 import java.sql.SQLException;
@@ -9,10 +8,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -111,17 +110,6 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // Other invalid arguments.
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, Object>> handleIllegalArgument(
-            IllegalArgumentException exception) {
-
-        return createErrorResponse(
-                HttpStatus.BAD_REQUEST,
-                exception.getMessage()
-        );
-    }
-
     // Database uniqueness and other integrity violations.
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleDataIntegrityViolation(
@@ -152,6 +140,19 @@ public class GlobalExceptionHandler {
         return createErrorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "A database error occurred"
+        );
+    }
+
+    // Unexpected application errors.
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> handleUnexpectedException(
+            Exception exception) {
+
+        logger.error("An unexpected application error occurred", exception);
+
+        return createErrorResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "An unexpected error occurred"
         );
     }
 
