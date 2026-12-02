@@ -1,4 +1,26 @@
 
+-- Verify that the users table exists before applying index changes.
+
+IF OBJECT_ID('dbo.users', 'U') IS NULL
+BEGIN
+    THROW 50001,
+        'The users table does not exist. Run the application first to create it.',
+        1;
+END;
+GO
+
+-- Verify that the required source columns exist.
+-- The normalized computed columns depend on email and phone.
+
+IF COL_LENGTH('dbo.users', 'email') IS NULL
+   OR COL_LENGTH('dbo.users', 'phone') IS NULL
+BEGIN
+    THROW 50002,
+        'The users table must contain email and phone columns before creating unique indexes.',
+        1;
+END;
+GO
+
 -- Add normalized computed columns if they do not already exist.
 -- These columns keep database uniqueness consistent with application normalization.
 
