@@ -17,6 +17,8 @@ import io.jsonwebtoken.security.Keys;
 @Service
 public class JwtService {
 
+    private static final String VERSION_CLAIM = "ver";
+
     private final SecretKey signingKey;
     private final long expirationTime;
 
@@ -57,12 +59,18 @@ public class JwtService {
         this.expirationTime = expirationTime;
     }
 
-    // Generate a signed JWT for a user.
-    public String generateToken(Long userId) {
+    // Generate a signed JWT containing the user's database version.
+    public String generateToken(Long userId, Long version) {
 
         if (userId == null || userId <= 0) {
             throw new IllegalArgumentException(
                     "A valid user ID is required to generate a JWT."
+            );
+        }
+
+        if (version == null || version < 0) {
+            throw new IllegalArgumentException(
+                    "A valid user version is required to generate a JWT."
             );
         }
 
@@ -74,14 +82,15 @@ public class JwtService {
 
         return Jwts.builder()
                 .subject(userId.toString())
+                .claim(VERSION_CLAIM, version)
                 .issuedAt(issuedAt)
                 .expiration(expiration)
                 .signWith(signingKey)
                 .compact();
     }
 
-    // Extract and verify the user ID from a signed JWT.
-    public Long extractUserId(String token) {
+    // Parse and verify the JWT signature and expiration.
+    private Claims extractClaims(String token) {
 
         if (token == null || token.isBlank()) {
             throw new IllegalArgumentException(
@@ -89,11 +98,17 @@ public class JwtService {
             );
         }
 
-        Claims claims = Jwts.parser()
+        return Jwts.parser()
                 .verifyWith(signingKey)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
+    }
+
+    // Extract the user ID from a signed JWT.
+    public Long extractUserId(String token) {
+
+        Claims claims = extractClaims(token);
 
         try {
             Long userId = Long.parseLong(claims.getSubject());
@@ -114,16 +129,44 @@ public class JwtService {
         }
     }
 
-    // Validate token signature, expiration, and user identity.
-    public boolean isTokenValid(String token, Long userId) {
+    // Extract the user's version from a signed JWT.
+    public Long extractVersion(String token) {
 
-        if (userId == null || userId <= 0) {
+        Claims claims = extractClaims(token);
+
+        Object versionClaim = claims.get(VERSION_CLAIM);
+
+        if (!(versionClaim instanceof Number number)) {
+            throw new IllegalArgumentException(
+                    "JWT contains an invalid or missing user version."
+            );
+        }
+
+        long version = number.longValue();
+
+        if (version < 0 || number.doubleValue() != version) {
+            throw new IllegalArgumentException(
+                    "JWT contains an invalid user version."
+            );
+        }
+
+        return version;
+    }
+
+    // Validate token signature, expiration, user identity, and version.
+    public boolean isTokenValid(
+            String token,
+            Long userId,
+            Long currentVersion) {
+
+        if (userId == null || userId <= 0
+                || currentVersion == null || currentVersion < 0) {
             return false;
         }
 
         try {
-            Long tokenUserId = extractUserId(token);
-            return tokenUserId.equals(userId);
+            return extractUserId(token).equals(userId)
+                    && extractVersion(token).equals(currentVersion);
 
         } catch (JwtException | IllegalArgumentException exception) {
             return false;

@@ -62,6 +62,7 @@ class AuthServiceTest {
         request.setPassword("Password123!");
 
         when(user.getId()).thenReturn(1L);
+        when(user.getVersion()).thenReturn(0L);
 
         when(userRepository.existsByEmail("test@example.com"))
                 .thenReturn(false);
@@ -69,10 +70,10 @@ class AuthServiceTest {
         when(passwordEncoder.encode("Password123!"))
                 .thenReturn("encoded-password");
 
-        when(userRepository.save(any(User.class)))
+        when(userRepository.saveAndFlush(any(User.class)))
                 .thenReturn(user);
 
-        when(jwtService.generateToken(1L))
+        when(jwtService.generateToken(1L, 0L))
                 .thenReturn("test-token");
 
         AuthResponse response = authService.register(request);
@@ -84,7 +85,7 @@ class AuthServiceTest {
         ArgumentCaptor<User> captor =
                 ArgumentCaptor.forClass(User.class);
 
-        verify(userRepository).save(captor.capture());
+        verify(userRepository).saveAndFlush(captor.capture());
 
         assertEquals("test@example.com", captor.getValue().getEmail());
         assertEquals("encoded-password", captor.getValue().getPasswordHash());
@@ -100,6 +101,7 @@ class AuthServiceTest {
         request.setPassword("Password123!");
 
         when(user.getId()).thenReturn(1L);
+        when(user.getVersion()).thenReturn(0L);
 
         when(userRepository.existsByPhone("03001234567"))
                 .thenReturn(false);
@@ -107,10 +109,10 @@ class AuthServiceTest {
         when(passwordEncoder.encode("Password123!"))
                 .thenReturn("encoded-password");
 
-        when(userRepository.save(any(User.class)))
+        when(userRepository.saveAndFlush(any(User.class)))
                 .thenReturn(user);
 
-        when(jwtService.generateToken(1L))
+        when(jwtService.generateToken(1L, 0L))
                 .thenReturn("test-token");
 
         AuthResponse response = authService.register(request);
@@ -121,7 +123,7 @@ class AuthServiceTest {
         ArgumentCaptor<User> captor =
                 ArgumentCaptor.forClass(User.class);
 
-        verify(userRepository).save(captor.capture());
+        verify(userRepository).saveAndFlush(captor.capture());
 
         assertEquals("03001234567", captor.getValue().getPhone());
     }
@@ -141,7 +143,7 @@ class AuthServiceTest {
                 () -> authService.register(request)
         );
 
-        verify(userRepository, never()).save(any(User.class));
+        verify(userRepository, never()).saveAndFlush(any(User.class));
     }
 
     @Test
@@ -159,7 +161,7 @@ class AuthServiceTest {
                 () -> authService.register(request)
         );
 
-        verify(userRepository, never()).save(any(User.class));
+        verify(userRepository, never()).saveAndFlush(any(User.class));
     }
 
     @Test
@@ -201,6 +203,7 @@ class AuthServiceTest {
         request.setPassword("Password123!");
 
         when(user.getId()).thenReturn(1L);
+        when(user.getVersion()).thenReturn(0L);
         when(user.getPasswordHash()).thenReturn("encoded-password");
 
         when(userRepository.findByEmail("test@example.com"))
@@ -211,7 +214,7 @@ class AuthServiceTest {
                 "encoded-password"
         )).thenReturn(true);
 
-        when(jwtService.generateToken(1L))
+        when(jwtService.generateToken(1L, 0L))
                 .thenReturn("test-token");
 
         AuthResponse response = authService.login(request);
@@ -231,6 +234,7 @@ class AuthServiceTest {
         request.setPassword("Password123!");
 
         when(user.getId()).thenReturn(1L);
+        when(user.getVersion()).thenReturn(0L);
         when(user.getPasswordHash()).thenReturn("encoded-password");
 
         when(userRepository.findByPhone("03001234567"))
@@ -241,7 +245,7 @@ class AuthServiceTest {
                 "encoded-password"
         )).thenReturn(true);
 
-        when(jwtService.generateToken(1L))
+        when(jwtService.generateToken(1L, 0L))
                 .thenReturn("test-token");
 
         AuthResponse response = authService.login(request);
@@ -356,7 +360,7 @@ class AuthServiceTest {
         assertNull(response.getToken());
 
         verify(user).setPasswordHash("new-encoded-password");
-        verify(userRepository).save(user);
+        verify(userRepository).saveAndFlush(user);
     }
 
     @Test
@@ -381,7 +385,7 @@ class AuthServiceTest {
                 () -> authService.changePassword(1L, request)
         );
 
-        verify(userRepository, never()).save(any(User.class));
+        verify(userRepository, never()).saveAndFlush(any(User.class));
     }
 
     @Test
@@ -406,7 +410,7 @@ class AuthServiceTest {
                 () -> authService.changePassword(1L, request)
         );
 
-        verify(userRepository, never()).save(any(User.class));
+        verify(userRepository, never()).saveAndFlush(any(User.class));
     }
 
     @Test
@@ -424,7 +428,7 @@ class AuthServiceTest {
                 () -> authService.changePassword(1L, request)
         );
 
-        verify(userRepository, never()).save(any(User.class));
+        verify(userRepository, never()).saveAndFlush(any(User.class));
     }
 
     @Test

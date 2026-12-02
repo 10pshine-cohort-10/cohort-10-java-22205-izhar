@@ -26,6 +26,9 @@ public class AuthService {
     private static final int MIN_PASSWORD_LENGTH = 8;
     private static final int MAX_BCRYPT_PASSWORD_BYTES = 72;
 
+    private static final String DUPLICATE_IDENTIFIER_MESSAGE =
+            "Email or phone number is already registered";
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -65,15 +68,11 @@ public class AuthService {
                 MIN_PASSWORD_LENGTH
         );
 
-        if (email != null && userRepository.existsByEmail(email)) {
-            throw new DuplicateResourceException(
-                    "Email is already registered"
-            );
-        }
+        if ((email != null && userRepository.existsByEmail(email))
+                || (phone != null && userRepository.existsByPhone(phone))) {
 
-        if (phone != null && userRepository.existsByPhone(phone)) {
             throw new DuplicateResourceException(
-                    "Phone is already registered"
+                    DUPLICATE_IDENTIFIER_MESSAGE
             );
         }
 
@@ -84,9 +83,13 @@ public class AuthService {
                 passwordEncoder.encode(request.getPassword())
         );
 
-        User savedUser = userRepository.save(user);
+        // Flush to ensure the generated ID and version are available.
+        User savedUser = userRepository.saveAndFlush(user);
 
-        String token = jwtService.generateToken(savedUser.getId());
+        String token = jwtService.generateToken(
+                savedUser.getId(),
+                savedUser.getVersion()
+        );
 
         return new AuthResponse(
                 savedUser.getId(),
@@ -110,6 +113,7 @@ public class AuthService {
 
         if ((email == null && phone == null)
                 || (email != null && phone != null)) {
+
             throw new RequestValidationException(
                     "Provide either email or phone to login"
             );
@@ -144,7 +148,10 @@ public class AuthService {
             );
         }
 
-        String token = jwtService.generateToken(user.getId());
+        String token = jwtService.generateToken(
+                user.getId(),
+                user.getVersion()
+        );
 
         return new AuthResponse(
                 user.getId(),
@@ -204,7 +211,8 @@ public class AuthService {
                 passwordEncoder.encode(request.getNewPassword())
         );
 
-        userRepository.save(user);
+        // Flush triggers the optimistic-lock version check immediately.
+        userRepository.saveAndFlush(user);
 
         return new AuthResponse(
                 user.getId(),

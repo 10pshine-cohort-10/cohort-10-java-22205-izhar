@@ -2,6 +2,9 @@
 package com.tenpearls.contactmanagement.security;
 
 import java.io.IOException;
+import java.util.Optional;
+
+import com.tenpearls.contactmanagement.user.repository.UserRepository;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -22,9 +25,14 @@ import jakarta.servlet.http.HttpServletResponse;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            UserRepository userRepository) {
+
         this.jwtService = jwtService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -52,8 +60,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = authorizationHeader.substring(7).trim();
 
         try {
-            // Parsing verifies the signature and expiration as well.
+            // Verify the JWT and extract the user ID.
             Long userId = jwtService.extractUserId(token);
+
+            // Retrieve the current token version from the database.
+            Optional<Long> currentVersion =
+                    userRepository.findVersionById(userId);
+
+            // Reject tokens belonging to missing users or outdated versions.
+            if (currentVersion.isEmpty()
+                    || !jwtService.isTokenValid(
+                            token,
+                            userId,
+                            currentVersion.get())) {
+
+                SecurityContextHolder.clearContext();
+                filterChain.doFilter(request, response);
+                return;
+            }
 
             UserDetails principal = User.withUsername(userId.toString())
                     .password("")
@@ -77,7 +101,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         } catch (JwtException | IllegalArgumentException exception) {
 
-            // Invalid tokens must never establish authentication.
+            // Invalid JWTs must never establish authentication.
             SecurityContextHolder.clearContext();
         }
 

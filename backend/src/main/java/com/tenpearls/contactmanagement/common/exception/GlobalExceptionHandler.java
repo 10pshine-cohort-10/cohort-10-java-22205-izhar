@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -51,7 +52,18 @@ public class GlobalExceptionHandler {
 
         return createErrorResponse(
                 HttpStatus.CONFLICT,
-                exception.getMessage()
+                "Email or phone number is already registered"
+        );
+    }
+
+    // Concurrent updates to the same database record.
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, Object>> handleOptimisticLockingFailure(
+            ObjectOptimisticLockingFailureException exception) {
+
+        return createErrorResponse(
+                HttpStatus.CONFLICT,
+                "This record was updated by another request. Please try again."
         );
     }
 
