@@ -1,3 +1,4 @@
+
 package com.tenpearls.contactmanagement.common.exception;
 
 import java.sql.SQLException;
@@ -9,9 +10,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -22,7 +28,6 @@ public class GlobalExceptionHandler {
     private static final Logger logger =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    // Invalid login credentials or unavailable user.
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<Map<String, Object>> handleInvalidCredentials(
             InvalidCredentialsException exception) {
@@ -33,7 +38,6 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // Incorrect current password.
     @ExceptionHandler(IncorrectCurrentPasswordException.class)
     public ResponseEntity<Map<String, Object>> handleIncorrectCurrentPassword(
             IncorrectCurrentPasswordException exception) {
@@ -44,7 +48,6 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // Duplicate email or phone number.
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<Map<String, Object>> handleDuplicateResource(
             DuplicateResourceException exception) {
@@ -55,7 +58,6 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // Concurrent updates to the same database record.
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<Map<String, Object>> handleOptimisticLockingFailure(
             ObjectOptimisticLockingFailureException exception) {
@@ -66,7 +68,6 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // DTO validation errors.
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidationErrors(
             MethodArgumentNotValidException exception) {
@@ -88,7 +89,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
-    // Invalid JSON or a request body that cannot be parsed.
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> handleUnreadableMessage(
             HttpMessageNotReadableException exception) {
@@ -99,7 +99,6 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // Validation errors raised by service rules.
     @ExceptionHandler(RequestValidationException.class)
     public ResponseEntity<Map<String, Object>> handleRequestValidation(
             RequestValidationException exception) {
@@ -110,7 +109,6 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // Database uniqueness and other integrity violations.
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleDataIntegrityViolation(
             DataIntegrityViolationException exception) {
@@ -130,7 +128,6 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // Other database access failures.
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<Map<String, Object>> handleDataAccessException(
             DataAccessException exception) {
@@ -143,7 +140,32 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // Unexpected application errors.
+    // Preserve HTTP statuses for common Spring request errors.
+    @ExceptionHandler({
+            HttpMediaTypeNotSupportedException.class,
+            HttpRequestMethodNotSupportedException.class,
+            HttpMediaTypeNotAcceptableException.class
+    })
+    public ResponseEntity<Map<String, Object>> handleFrameworkRequestError(
+            Exception exception) {
+
+        ErrorResponse errorResponse = (ErrorResponse) exception;
+        HttpStatusCode status = errorResponse.getStatusCode();
+
+        String message = switch (status.value()) {
+            case 405 -> "HTTP method is not supported for this endpoint";
+            case 415 -> "Request content type is not supported";
+            case 406 -> "Requested response format is not supported";
+            default -> "Request could not be processed";
+        };
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", status.value());
+        body.put("message", message);
+
+        return ResponseEntity.status(status).body(body);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleUnexpectedException(
             Exception exception) {
@@ -156,7 +178,6 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // Check SQL Server duplicate key error codes.
     private boolean isDuplicateKeyViolation(Throwable exception) {
 
         Throwable current = exception;
@@ -176,7 +197,6 @@ public class GlobalExceptionHandler {
         return false;
     }
 
-    // Build a consistent error response.
     private ResponseEntity<Map<String, Object>> createErrorResponse(
             HttpStatus status,
             String message) {
