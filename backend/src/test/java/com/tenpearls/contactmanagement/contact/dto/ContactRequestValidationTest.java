@@ -3,6 +3,7 @@ package com.tenpearls.contactmanagement.contact.dto;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -40,7 +41,6 @@ class ContactRequestValidationTest {
         Set<ConstraintViolation<ContactRequest>> violations =
                 validator.validate(request);
 
-        assertFalse(violations.isEmpty());
         assertTrue(violations.stream().anyMatch(
                 violation -> violation.getPropertyPath()
                         .toString().equals("firstName")));
@@ -48,9 +48,7 @@ class ContactRequestValidationTest {
 
     @Test
     void contactRequestShouldRejectInvalidNestedEmail() {
-        ContactRequest request = new ContactRequest();
-        request.setFirstName("Jane");
-        request.setLastName("Smith");
+        ContactRequest request = createValidRequest();
 
         ContactEmailRequest email = new ContactEmailRequest();
         email.setEmailAddress("invalid-email");
@@ -67,10 +65,43 @@ class ContactRequestValidationTest {
     }
 
     @Test
+    void contactRequestShouldRejectNullEmailElement() {
+        ContactRequest request = createValidRequest();
+        request.setEmails(Arrays.asList((ContactEmailRequest) null));
+
+        Set<ConstraintViolation<ContactRequest>> violations =
+                validator.validate(request);
+
+        assertTrue(violations.stream().anyMatch(
+                violation -> violation.getPropertyPath()
+                        .toString().startsWith("emails")));
+    }
+
+    @Test
+    void contactRequestShouldRejectNullPhoneElement() {
+        ContactRequest request = createValidRequest();
+        request.setPhones(Arrays.asList((ContactPhoneRequest) null));
+
+        Set<ConstraintViolation<ContactRequest>> violations =
+                validator.validate(request);
+
+        assertTrue(violations.stream().anyMatch(
+                violation -> violation.getPropertyPath()
+                        .toString().startsWith("phones")));
+    }
+
+    @Test
+    void contactRequestShouldAcceptEmptyEmailAndPhoneCollections() {
+        ContactRequest request = createValidRequest();
+        request.setEmails(List.of());
+        request.setPhones(List.of());
+
+        assertTrue(validator.validate(request).isEmpty());
+    }
+
+    @Test
     void contactRequestShouldAcceptValidData() {
-        ContactRequest request = new ContactRequest();
-        request.setFirstName("Jane");
-        request.setLastName("Smith");
+        ContactRequest request = createValidRequest();
 
         ContactEmailRequest email = new ContactEmailRequest();
         email.setEmailAddress("jane@example.com");
@@ -84,5 +115,12 @@ class ContactRequestValidationTest {
         request.setPhones(List.of(phone));
 
         assertTrue(validator.validate(request).isEmpty());
+    }
+
+    private ContactRequest createValidRequest() {
+        ContactRequest request = new ContactRequest();
+        request.setFirstName("Jane");
+        request.setLastName("Smith");
+        return request;
     }
 }

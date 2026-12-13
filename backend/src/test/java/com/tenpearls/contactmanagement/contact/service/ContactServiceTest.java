@@ -174,7 +174,7 @@ class ContactServiceTest {
 
         when(contactRepository.findByIdAndUser_Id(10L, 1L))
                 .thenReturn(Optional.of(contact));
-        when(contactRepository.save(any(Contact.class)))
+        when(contactRepository.saveAndFlush(any(Contact.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         Optional<ContactResponse> result =
@@ -187,7 +187,8 @@ class ContactServiceTest {
         assertEquals("updated@example.com",
                 result.get().getEmails().get(0).getEmailAddress());
 
-        verify(contactRepository).save(contact);
+        verify(contactRepository).saveAndFlush(contact);
+        verify(contactRepository, never()).save(any(Contact.class));
     }
 
     @Test
@@ -199,7 +200,7 @@ class ContactServiceTest {
                 contactService.updateContact(2L, 10L, createRequest("Jane", "Doe"));
 
         assertTrue(result.isEmpty());
-        verify(contactRepository, never()).save(any(Contact.class));
+        verify(contactRepository, never()).saveAndFlush(any(Contact.class));
     }
 
     @Test

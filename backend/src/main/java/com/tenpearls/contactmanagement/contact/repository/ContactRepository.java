@@ -7,7 +7,6 @@ import com.tenpearls.contactmanagement.contact.entity.Contact;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -20,7 +19,7 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
     Page<Contact> findAllByUser_Id(Long userId, Pageable pageable);
 
     // Retrieve a contact only if it belongs to the authenticated user.
-    @EntityGraph(attributePaths = {"emails", "phones"})
+    // Child collections are loaded separately when accessed inside a transaction.
     Optional<Contact> findByIdAndUser_Id(Long id, Long userId);
 
     // Search contacts by first name or last name for a specific user.

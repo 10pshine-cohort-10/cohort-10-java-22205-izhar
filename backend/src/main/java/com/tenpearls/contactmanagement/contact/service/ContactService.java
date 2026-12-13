@@ -89,7 +89,8 @@ public class ContactService {
                 .map(contact -> {
                     updateContactFields(contact, request);
 
-                    Contact updatedContact = contactRepository.save(contact);
+                    Contact updatedContact =
+                            contactRepository.saveAndFlush(contact);
 
                     logger.info(
                             "Contact updated successfully. Contact ID: {}, User ID: {}",

@@ -1,3 +1,4 @@
+
 package com.tenpearls.contactmanagement.contact.dto;
 
 import java.util.ArrayList;
@@ -5,6 +6,7 @@ import java.util.List;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public class ContactRequest {
@@ -20,11 +22,11 @@ public class ContactRequest {
     @Size(max = 100, message = "Title cannot exceed 100 characters")
     private String title;
 
-    @Valid
-    private List<ContactEmailRequest> emails = new ArrayList<>();
+    private List<@NotNull(message = "Email entry cannot be null")
+            @Valid ContactEmailRequest> emails = new ArrayList<>();
 
-    @Valid
-    private List<ContactPhoneRequest> phones = new ArrayList<>();
+    private List<@NotNull(message = "Phone entry cannot be null")
+            @Valid ContactPhoneRequest> phones = new ArrayList<>();
 
     public ContactRequest() {
     }
