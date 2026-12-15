@@ -1,64 +1,80 @@
 import { API_BASE_URL } from '../config/apiConfig'
 import { getToken } from '../auth/authStorage'
 
+let unauthorizedHandler = null
+
 export class ApiError extends Error {
-  constructor(status, message, errors = null) {
+  constructor(message, status = 0) {
     super(message)
     this.name = 'ApiError'
     this.status = status
-    this.errors = errors
+  }
+}
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = typeof handler === 'function' ? handler : null
+
+  return () => {
+    if (unauthorizedHandler === handler) {
+      unauthorizedHandler = null
+    }
   }
 }
 
 export async function apiRequest(path, options = {}) {
-  if (typeof path !== 'string' || !path.trim()) {
-    throw new TypeError('API request path must be a non-empty string')
+  if (
+    typeof path !== 'string' ||
+    !path.trim() ||
+    !path.startsWith('/') ||
+    path.startsWith('//')
+  ) {
+    throw new Error('API request path must be a non-empty string')
   }
 
   const {
     method = 'GET',
-    headers = {},
     body,
+    headers: customHeaders,
     auth = true,
     ...fetchOptions
   } = options
 
-  const normalizedPath = path.startsWith('/')
-    ? path
-    : `/${path}`
+  const headers = new Headers(customHeaders)
 
-  const requestHeaders = new Headers(headers)
+  if (body !== undefined && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
 
-  if (auth && !requestHeaders.has('Authorization')) {
+  if (!headers.has('Accept')) {
+    headers.set('Accept', 'application/json')
+  }
+
+  if (auth && !headers.has('Authorization')) {
     const token = getToken()
 
     if (token) {
-      requestHeaders.set('Authorization', `Bearer ${token}`)
+      headers.set('Authorization', `Bearer ${token}`)
     }
   }
 
-  let requestBody = body
-
-  if (body !== undefined && body !== null) {
-    if (body instanceof FormData) {
-      // Let the browser set the multipart Content-Type boundary.
-    } else if (typeof body === 'object') {
-      requestBody = JSON.stringify(body)
-
-      if (!requestHeaders.has('Content-Type')) {
-        requestHeaders.set('Content-Type', 'application/json')
-      }
-    }
-  }
+  const hasAuthorization = headers.has('Authorization')
 
   let response
 
   try {
-    response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+    response = await fetch(`${API_BASE_URL}${path}`, {
       ...fetchOptions,
       method,
-      headers: requestHeaders,
-      body: requestBody,
+      headers,
+      ...(body !== undefined
+        ? {
+            body:
+              typeof body === 'string' ||
+              body instanceof FormData
+                ? body
+                : JSON.stringify(body),
+          }
+        : {}),
     })
   } catch (error) {
     if (error?.name === 'AbortError') {
@@ -66,12 +82,23 @@ export async function apiRequest(path, options = {}) {
     }
 
     throw new ApiError(
-      0,
       'Unable to connect to the server. Please check your connection.',
+      0,
     )
   }
 
-  const responseText = await response.text()
+  let responseText
+
+  try {
+    responseText = await response.text()
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw error
+    }
+
+    throw new ApiError('Unable to read the server response.', 0)
+  }
+
   let responseData = null
 
   if (responseText) {
@@ -83,16 +110,25 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
-    const message =
-      typeof responseData?.message === 'string'
-        ? responseData.message
-        : `Request failed with status ${response.status}`
+    if (
+      response.status === 401 &&
+      auth &&
+      hasAuthorization &&
+      unauthorizedHandler
+    ) {
+      unauthorizedHandler()
+    }
 
-    throw new ApiError(
-      response.status,
-      message,
-      responseData?.errors ?? null,
-    )
+    const message =
+      typeof responseData === 'object' &&
+      responseData !== null &&
+      typeof responseData.message === 'string'
+        ? responseData.message
+        : typeof responseData === 'string' && responseData
+          ? responseData
+          : 'Something went wrong. Please try again.'
+
+    throw new ApiError(message, response.status)
   }
 
   return responseData

@@ -1,3 +1,4 @@
+
 import {
   afterEach,
   beforeEach,
@@ -28,9 +29,12 @@ describe('authStorage', () => {
       setItem: (key, value) => storage.set(key, String(value)),
       removeItem: (key) => storage.delete(key),
     })
+
+    clearAuthStorage()
   })
 
   afterEach(() => {
+    clearAuthStorage()
     vi.unstubAllGlobals()
   })
 
@@ -89,6 +93,31 @@ describe('authStorage', () => {
   it('clears both token and user ID', () => {
     setToken('test-jwt-token')
     setUserId(25)
+
+    clearAuthStorage()
+
+    expect(getToken()).toBeNull()
+    expect(getUserId()).toBeNull()
+  })
+
+  it('uses the in-memory fallback when browser storage is unavailable', () => {
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => {
+        throw new DOMException('Storage access denied', 'SecurityError')
+      },
+      setItem: () => {
+        throw new DOMException('Storage access denied', 'SecurityError')
+      },
+      removeItem: () => {
+        throw new DOMException('Storage access denied', 'SecurityError')
+      },
+    })
+
+    setToken('fallback-jwt-token')
+    setUserId(42)
+
+    expect(getToken()).toBe('fallback-jwt-token')
+    expect(getUserId()).toBe(42)
 
     clearAuthStorage()
 

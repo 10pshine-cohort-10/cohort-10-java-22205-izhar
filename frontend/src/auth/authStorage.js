@@ -1,8 +1,16 @@
 const TOKEN_KEY = 'cms_auth_token'
 const USER_ID_KEY = 'cms_user_id'
 
+let memoryToken = null
+let memoryUserId = null
+
 export function getToken() {
-  return sessionStorage.getItem(TOKEN_KEY)
+  try {
+    const token = sessionStorage.getItem(TOKEN_KEY)
+    return token ?? memoryToken
+  } catch {
+    return memoryToken
+  }
 }
 
 export function setToken(token) {
@@ -10,31 +18,66 @@ export function setToken(token) {
     throw new TypeError('A valid authentication token is required')
   }
 
-  sessionStorage.setItem(TOKEN_KEY, token)
+  memoryToken = token
+
+  try {
+    sessionStorage.setItem(TOKEN_KEY, token)
+  } catch {
+    // Keep the token in memory when browser storage is unavailable.
+  }
 }
 
 export function clearToken() {
-  sessionStorage.removeItem(TOKEN_KEY)
+  memoryToken = null
+
+  try {
+    sessionStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // Memory state is already cleared.
+  }
 }
 
 export function getUserId() {
-  const userId = sessionStorage.getItem(USER_ID_KEY)
-  return userId ? Number(userId) : null
+  try {
+    const storedUserId = sessionStorage.getItem(USER_ID_KEY)
+    const userId = storedUserId ?? memoryUserId
+
+    if (userId === null || userId === undefined) {
+      return null
+    }
+
+    const parsedUserId = Number(userId)
+
+    return Number.isSafeInteger(parsedUserId) && parsedUserId > 0
+      ? parsedUserId
+      : null
+  } catch {
+    return memoryUserId
+  }
 }
 
 export function setUserId(userId) {
-  if (
-    !Number.isSafeInteger(userId) ||
-    userId <= 0
-  ) {
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
     throw new TypeError('A valid user ID is required')
   }
 
-  sessionStorage.setItem(USER_ID_KEY, String(userId))
+  memoryUserId = userId
+
+  try {
+    sessionStorage.setItem(USER_ID_KEY, String(userId))
+  } catch {
+    // Keep the user ID in memory when browser storage is unavailable.
+  }
 }
 
 export function clearUserId() {
-  sessionStorage.removeItem(USER_ID_KEY)
+  memoryUserId = null
+
+  try {
+    sessionStorage.removeItem(USER_ID_KEY)
+  } catch {
+    // Memory state is already cleared.
+  }
 }
 
 export function clearAuthStorage() {

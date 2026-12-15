@@ -8,10 +8,14 @@ import {
 } from 'vitest'
 
 import { getToken } from '../auth/authStorage'
-import { apiRequest } from './apiClient'
+import { apiRequest, setUnauthorizedHandler } from './apiClient'
 
 vi.mock('../auth/authStorage', () => ({
   getToken: vi.fn(),
+}))
+
+vi.mock('../config/apiConfig', () => ({
+  API_BASE_URL: '/api',
 }))
 
 beforeEach(() => {
@@ -162,6 +166,95 @@ describe('apiRequest', () => {
       name: 'ApiError',
       status: 401,
       message: 'Authentication is required',
+    })
+  })
+
+  it('calls the unauthorized handler for authenticated 401 responses', async () => {
+    const unauthorizedHandler = vi.fn()
+    const removeHandler = setUnauthorizedHandler(unauthorizedHandler)
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            status: 401,
+            message: 'Authentication is required',
+          }),
+          { status: 401 },
+        ),
+      ),
+    )
+
+    try {
+      await expect(
+        apiRequest('/contacts', {
+          headers: {
+            Authorization: 'Bearer expired-token',
+          },
+        }),
+      ).rejects.toMatchObject({
+        name: 'ApiError',
+        status: 401,
+      })
+
+      expect(unauthorizedHandler).toHaveBeenCalledTimes(1)
+    } finally {
+      removeHandler()
+    }
+  })
+
+  it('does not call the unauthorized handler for public 401 responses', async () => {
+    const unauthorizedHandler = vi.fn()
+    const removeHandler = setUnauthorizedHandler(unauthorizedHandler)
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            status: 401,
+            message: 'Invalid credentials',
+          }),
+          { status: 401 },
+        ),
+      ),
+    )
+
+    try {
+      await expect(
+        apiRequest('/auth/login', {
+          method: 'POST',
+          body: { email: 'test@example.com', password: 'WrongPassword' },
+          auth: false,
+        }),
+      ).rejects.toMatchObject({
+        name: 'ApiError',
+        status: 401,
+      })
+
+      expect(unauthorizedHandler).not.toHaveBeenCalled()
+    } finally {
+      removeHandler()
+    }
+  })
+
+  it('converts response body read failures into ApiError', async () => {
+    const response = {
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      text: vi.fn().mockRejectedValue(new TypeError('Response body failed')),
+    }
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(response),
+    )
+
+    await expect(apiRequest('/contacts')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 0,
     })
   })
 

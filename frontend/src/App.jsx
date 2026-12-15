@@ -135,7 +135,7 @@ function App() {
         path="/contacts/new"
         element={
           <ProtectedRoute>
-            <ContactFormPage />
+            <ContactFormPage key="create" />
           </ProtectedRoute>
         }
       />
@@ -144,7 +144,7 @@ function App() {
         path="/contacts/:id/edit"
         element={
           <ProtectedRoute>
-            <ContactFormPage />
+            <ContactFormPage key="edit" />
           </ProtectedRoute>
         }
       />

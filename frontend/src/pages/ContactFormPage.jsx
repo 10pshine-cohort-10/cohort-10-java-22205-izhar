@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
 import {
@@ -11,6 +12,7 @@ export default function ContactFormPage() {
   const navigate = useNavigate()
   const { id } = useParams()
   const isEditMode = Boolean(id)
+  const mountedRef = useRef(false)
 
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -22,6 +24,14 @@ export default function ContactFormPage() {
   const [error, setError] = useState('')
   const [contactLoaded, setContactLoaded] = useState(!isEditMode)
   const [loadAttempt, setLoadAttempt] = useState(0)
+
+  useEffect(() => {
+    mountedRef.current = true
+
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     if (!isEditMode) return undefined
@@ -139,18 +149,28 @@ export default function ContactFormPage() {
     try {
       if (isEditMode) {
         await updateContact(id, payload)
-        navigate(`/contacts/${encodeURIComponent(id)}`, { replace: true })
+
+        if (mountedRef.current) {
+          navigate(`/contacts/${encodeURIComponent(id)}`, { replace: true })
+        }
       } else {
         await createContact(payload)
-        navigate('/contacts')
+
+        if (mountedRef.current) {
+          navigate('/contacts')
+        }
       }
     } catch (err) {
-      setError(
-        err.message ||
-          `Unable to ${isEditMode ? 'update' : 'create'} contact. Please try again.`,
-      )
+      if (mountedRef.current) {
+        setError(
+          err.message ||
+            `Unable to ${isEditMode ? 'update' : 'create'} contact. Please try again.`,
+        )
+      }
     } finally {
-      setSaving(false)
+      if (mountedRef.current) {
+        setSaving(false)
+      }
     }
   }
 

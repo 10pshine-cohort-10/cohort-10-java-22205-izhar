@@ -33,8 +33,19 @@ export default function ContactsPage() {
         })
 
         if (!cancelled) {
+          const responseTotalPages = response.totalPages ?? 0
+          const lastValidPage = Math.max(0, responseTotalPages - 1)
+
+          if (page > lastValidPage) {
+            setContacts([])
+            setTotalPages(responseTotalPages)
+            setTotalElements(response.totalElements ?? 0)
+            setPage(lastValidPage)
+            return
+          }
+
           setContacts(response.content ?? [])
-          setTotalPages(response.totalPages ?? 0)
+          setTotalPages(responseTotalPages)
           setTotalElements(response.totalElements ?? 0)
         }
       } catch (err) {

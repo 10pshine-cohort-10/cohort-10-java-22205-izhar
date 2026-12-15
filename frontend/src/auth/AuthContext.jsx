@@ -1,7 +1,13 @@
-import { useCallback, useMemo, useState } from 'react'
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { AuthContext } from './authContext'
-
 import {
   getToken,
   getUserId,
@@ -9,7 +15,7 @@ import {
   setUserId,
   clearAuthStorage,
 } from './authStorage'
-
+import { setUnauthorizedHandler } from '../api/apiClient'
 import {
   registerUser,
   loginUser,
@@ -25,20 +31,15 @@ function getInitialSession() {
       clearAuthStorage()
     }
 
-    return {
-      token: null,
-      userId: null,
-    }
+    return { token: null, userId: null }
   }
 
-  return {
-    token: storedToken,
-    userId: storedUserId,
-  }
+  return { token: storedToken, userId: storedUserId }
 }
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(getInitialSession)
+  const authGeneration = useRef(0)
 
   const { token, userId } = session
   const isAuthenticated = Boolean(token && userId)
@@ -56,7 +57,6 @@ export function AuthProvider({ children }) {
 
     setToken(response.token)
     setUserId(response.userId)
-
     setSession({
       token: response.token,
       userId: response.userId,
@@ -65,23 +65,40 @@ export function AuthProvider({ children }) {
     return response
   }, [])
 
-  const register = useCallback(async (payload) => {
-    const response = await registerUser(payload)
+  const authenticate = useCallback(async (request, payload) => {
+    const generation = ++authGeneration.current
+    const response = await request(payload)
+
+    if (generation !== authGeneration.current) {
+      throw new Error('Authentication request was cancelled.')
+    }
+
     return establishSession(response)
   }, [establishSession])
 
-  const login = useCallback(async (payload) => {
-    const response = await loginUser(payload)
-    return establishSession(response)
-  }, [establishSession])
+  const register = useCallback(
+    (payload) => authenticate(registerUser, payload),
+    [authenticate],
+  )
+
+  const login = useCallback(
+    (payload) => authenticate(loginUser, payload),
+    [authenticate],
+  )
 
   const logout = useCallback(() => {
-    clearAuthStorage()
-    setSession({
-      token: null,
-      userId: null,
-    })
+    authGeneration.current += 1
+
+    try {
+      clearAuthStorage()
+    } finally {
+      setSession({ token: null, userId: null })
+    }
   }, [])
+
+  useEffect(() => {
+    return setUnauthorizedHandler(logout)
+  }, [logout])
 
   const changePassword = useCallback(async (payload) => {
     const response = await changePasswordRequest(payload)

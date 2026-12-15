@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
 import { getContactById, deleteContact } from '../services/contactService'
@@ -6,6 +7,7 @@ import { getContactById, deleteContact } from '../services/contactService'
 export default function ContactDetailsPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const mountedRef = useRef(false)
 
   const [contact, setContact] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -13,6 +15,14 @@ export default function ContactDetailsPage() {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
+
+  useEffect(() => {
+    mountedRef.current = true
+
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -52,11 +62,16 @@ export default function ContactDetailsPage() {
 
     try {
       await deleteContact(id)
-      navigate('/contacts', { replace: true })
+
+      if (mountedRef.current) {
+        navigate('/contacts', { replace: true })
+      }
     } catch (err) {
-      setError(err.message || 'Unable to delete contact.')
-      setDeleting(false)
-      setConfirmDelete(false)
+      if (mountedRef.current) {
+        setError(err.message || 'Unable to delete contact.')
+        setDeleting(false)
+        setConfirmDelete(false)
+      }
     }
   }
 

@@ -125,6 +125,10 @@ export default function DashboardPage() {
                 >
                   ...
                 </p>
+              ) : error ? (
+                <p className="mt-3 text-2xl font-semibold text-slate-500">
+                  Unavailable
+                </p>
               ) : (
                 <p className="mt-3 text-3xl font-semibold text-slate-900">
                   {totalContacts}
