@@ -74,13 +74,25 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2"
+          <nav
+            aria-label="Account actions"
+            className="flex flex-wrap items-center gap-3"
           >
-            Sign out
-          </button>
+            <Link
+              to="/change-password"
+              className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+            >
+              Change Password
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2"
+            >
+              Sign out
+            </button>
+          </nav>
         </header>
 
         <section className="mt-8">
