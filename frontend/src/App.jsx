@@ -9,6 +9,7 @@ import DashboardPage from './pages/DashboardPage'
 import ContactsPage from './pages/ContactsPage'
 import ContactFormPage from './pages/ContactFormPage'
 import ContactDetailsPage from './pages/ContactDetailsPage'
+import ChangePasswordPage from './pages/ChangePasswordPage'
 
 function HomePage() {
   const { isAuthenticated } = useAuth()
@@ -118,6 +119,15 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/change-password"
+        element={
+          <ProtectedRoute>
+            <ChangePasswordPage />
           </ProtectedRoute>
         }
       />

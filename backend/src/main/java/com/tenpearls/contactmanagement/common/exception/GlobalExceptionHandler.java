@@ -43,7 +43,7 @@ public class GlobalExceptionHandler {
             IncorrectCurrentPasswordException exception) {
 
         return createErrorResponse(
-                HttpStatus.UNAUTHORIZED,
+                HttpStatus.BAD_REQUEST,
                 exception.getMessage()
         );
     }

@@ -36,7 +36,14 @@ export default function LoginPage() {
       setIsSubmitting(true)
       await login(payload)
 
-      const destination = location.state?.from?.pathname || '/dashboard'
+      const requestedPath = location.state?.from?.pathname
+
+      const destination =
+        requestedPath &&
+        !['/change-password', '/login', '/register'].includes(requestedPath)
+          ? requestedPath
+          : '/dashboard'
+
       navigate(destination, { replace: true })
     } catch (err) {
       setError(err.message || 'Login failed. Please try again.')
@@ -61,6 +68,15 @@ export default function LoginPage() {
             Sign in to your Contact Management System
           </p>
         </header>
+
+        {location.state?.message && (
+          <p
+            role="status"
+            className="mb-5 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800"
+          >
+            {location.state.message}
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
